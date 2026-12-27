@@ -1,0 +1,32 @@
+"""Simulated-GPS check. Needs: pip install playwright && playwright install chromium"""
+import functools, http.server, os, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CASES = {  # place: (lat, lon, expected nearest restroom)
+    "Super Nintendo World plaza": (28.43912, -81.44808, "Restroom by the Donkey Kong entrance"),
+    "Cosmos fountain": (28.4408, -81.4485, "Restroom by Pizza Moon"),
+    "Dark Universe": (28.4403, -81.4501, "Restroom in Dark Universe"),
+    "Ministry of Magic": (28.4428, -81.4482, "Restroom on Rue Malabete"),
+    "Stardust Racers": (28.44156, -81.4472, "Restroom by Stardust Racers"),
+}
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url, bad = f"http://127.0.0.1:{srv.server_port}/", 0
+with sync_playwright() as p:
+    exe = os.environ.get("CHROME")
+    b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
+    for name, (lat, lon, want) in CASES.items():
+        c = b.new_context(viewport={"width": 390, "height": 760}, permissions=["geolocation"], geolocation={"latitude": lat, "longitude": lon})
+        g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e)))
+        g.goto(url, wait_until="domcontentloaded"); g.wait_for_timeout(700)
+        live = "live GPS" in g.inner_text("#fix")
+        g.click("#b2"); g.wait_for_timeout(200); got = g.inner_text("#p h2")
+        g.click("#c3"); ended = g.inner_text("#p h2") == "Where to next?"
+        ok = live and got == want and ended and not errs; bad += not ok
+        print("PASS" if ok else "FAIL", name, "->", got, errs or "")
+raise SystemExit(bad)

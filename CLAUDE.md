@@ -11,7 +11,7 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 - `outfit.woff2`, `outfit-OFL.txt`: the Outfit font and its license, self-hosted so it works offline
 - `manifest.json`, `icon.png`: Home Screen app
 - `tests/check.py`: Playwright check with simulated GPS. Run `python3 tests/check.py`
-- `tests/view.py`: turning, full screen, compass. `tests/guide.py`: guidance, door fixes, GPS, filters, wait times. `tests/stepfree.py`: routes that avoid stairs in the other parks. All five can run at once
+- `tests/view.py`: turning, full screen, compass. `tests/guide.py`: guidance, door fixes, GPS, filters, wait times. `tests/stepfree.py`: routes that avoid stairs in the other parks. `tests/alerts.py`: alerts, show times, park hours. All six can run at once
 - `tests/offline.py`: slow, stalled and no network. Run `python3 tests/offline.py`
 
 ## How it works
@@ -25,6 +25,8 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 - `next()` makes the next-step banner. The route is worked out again from each GPS fix, so the banner moves on by itself.
 - `steady()` averages GPS fixes and ignores weak ones. `stick()` keeps you on the path you were on, so drift can't hop through a wall.
 - "The door is here" saves a pin move on the phone (`pins-epic`, `pins-uor`). When someone sends a list, turn lat, lon into x, y with the formula above and change the pin in `P` or in `PL` in `tools/build_uor.py`, without the approximate flag.
+- Show times come with the waits (posted about 6 AM, kept all day on the phone). Places with `f:1` only show on days the feed lists them. Park hours come from the `/schedule` address, refreshed every 6 hours. Always show park time (New York).
+- Alerts (`AL`) are checked every 30 seconds, only while the app is on screen. Each goes off once.
 - Hotels are places of kind `Hotel`. `HN` is the chosen hotel, saved on the phone only (never commit whose hotel it is). "From my hotel" measures and starts walks there. Only Helios is a walk to Epic; the rest are a shuttle.
 - `F` holds the filters. `TALL` is rider heights in inches, `STEPS` is stairs for step-free routes.
 - Wait times come from the ThemeParks.wiki API with no key. Its free terms need the visible credit and at most one refresh every 5 minutes. `IDS` links its ids to our names. Waits over an hour old are hidden.

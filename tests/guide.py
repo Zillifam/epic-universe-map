@@ -24,7 +24,7 @@ with sync_playwright() as p:
     live = {"liveData": [{"id": ids["Stardust Racers"], "status": "OPERATING", "queue": {"STANDBY": {"waitTime": 75}}}, {"id": ids["Yoshi's Adventure"], "status": "OPERATING", "queue": {"STANDBY": {"waitTime": 10}}}, {"id": ids["Mine-Cart Madness"], "status": "DOWN"}]}
     calls = []
     c = b.new_context(viewport={"width": 390, "height": 760}, permissions=["geolocation"], geolocation=M(616, 960))
-    c.route("https://api.themeparks.wiki/**", lambda r: (calls.append(r.request.url), r.fulfill(json=live, headers={"access-control-allow-origin": "*"})))
+    c.route("https://api.themeparks.wiki/**", lambda r: (calls.append(r.request.url), r.fulfill(json=live, headers={"access-control-allow-origin": "*"})) if r.request.url.endswith("/live") else r.abort())
     g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); g.goto(url); g.wait_for_timeout(1300)
     check("wait times load once, with the credit", len(calls) == 1 and "Powered by ThemeParks.wiki" in g.inner_text("#p"), calls)
     g.evaluate("__t.waits()"); g.reload(); g.wait_for_timeout(800); check("no refresh within 5 minutes, even after reopening", len(calls) == 1)

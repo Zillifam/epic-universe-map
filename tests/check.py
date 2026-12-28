@@ -30,7 +30,7 @@ with sync_playwright() as p:
         ok = live and got == want and ended and not errs; bad += not ok
         print("PASS" if ok else "FAIL", name, "->", got, errs or "")
     # every route into these worlds goes through the portal, not round the side of it
-    for w, x, y in [("Super Nintendo World", 644, 905), ("Dark Universe", 418, 706), ("Isle of Berk", 820, 760)]:
+    for w, x, y in [("Super Nintendo World", 644, 905), ("Dark Universe", 418, 706), ("Isle of Berk", 820, 760), ("Ministry of Magic", 647, 498)]:
         r = g.evaluate("""([w,x,y])=>{const t=__t,o=[];for(const a of t.P.filter(p=>p.w!==w))for(const z of t.P.filter(p=>p.w===w)){
           const q=t.path(a.c,z.c);if(!q.some(p=>Math.hypot(p[0]-x,p[1]-y)<9))o.push(a.n+' > '+z.n)}return o}""", [w, x, y])
         bad += bool(r)

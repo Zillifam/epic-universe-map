@@ -59,7 +59,7 @@ const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;
 const gw=635,gh=630,G=new Uint8Array(gw*gh);{let i=0,v=0;for(const n of MAP.grid.split(',')){const k=parseInt(n,36);if(v)G.fill(1,i,i+k);i+=k;v^=1}}
 const cost=new Float32Array(gw*gh);for(let i=0;i<G.length;i++)if(G[i]){let e=0;for(const d of [-1,1,-gw,gw,-2,2,-2*gw,2*gw])if(!G[i+d])e++;cost[i]=1+e*.04}
 // walkways that run beside a portal cost more, so routes use the portal: x0,y0,x1,y1
-const SIDE=[[812,772,832,788]];for(const [a,b,c,d] of SIDE)for(let y=b>>1;y<=d>>1;y++)for(let x=a>>1;x<=c>>1;x++)cost[y*gw+x]*=4;
+const SIDE=[[812,772,832,788],[606,482,634,500]];for(const [a,b,c,d] of SIDE)for(let y=b>>1;y<=d>>1;y++)for(let x=a>>1;x<=c>>1;x++)cost[y*gw+x]*=4;
 const snap=(x,y)=>{let b=1e9,r=0;for(let i=0;i<G.length;i++)if(G[i]){const d=(i%gw*2+1-x)**2+((i/gw|0)*2+1-y)**2;if(d<b)b=d,r=i}return r};
 const xy=i=>[i%gw*2+1,(i/gw|0)*2+1];
 function flood(s){const D=new Float64Array(G.length).fill(1e9),R=new Float32Array(G.length).fill(1e9),F=new Int32Array(G.length).fill(-1),h=[[0,s]];D[s]=R[s]=0;

@@ -31,14 +31,14 @@ with sync_playwright() as p:
     b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
     c = b.new_context(viewport={"width": 390, "height": 760})
     outside = []
-    c.on("request", lambda r: r.url.startswith("http") and not r.url.startswith(url) and outside.append(r.url))
+    c.on("request", lambda r: r.url.startswith("http") and not r.url.startswith((url, "https://api.themeparks.wiki/")) and outside.append(r.url))
     c.route(lambda u: not u.startswith(url), lambda r: r.abort())
     g = c.new_page()
     # leftovers on the phone: an old map version, and another site on the same github.io address
     g.goto(url + "manifest.json")
     g.evaluate("""async()=>{for(const n of ['epic-1','other-app'])await(await caches.open(n)).put('./',new Response('<h1>OLD MAP</h1>',{headers:{'content-type':'text/html'}}))}""")
     g.goto(url); g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); g.wait_for_timeout(1000)
-    check("nothing loaded from other sites", not outside, outside[:1] or "")
+    check("nothing loaded from other sites but wait times", not outside, outside[:1] or "")
     keys = g.evaluate("caches.keys()")
     check("old map versions removed, other apps kept", "epic-1" not in keys and "other-app" in keys, keys)
     g.reload(); g.wait_for_timeout(500)

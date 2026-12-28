@@ -1,4 +1,4 @@
-const C='epic-8',F=['./','index.html','uor.js','manifest.json','icon.png','outfit.woff2'],WAIT=2500;let slow1=false;
+const C='epic-9',F=['./','index.html','uor.js','manifest.json','icon.png','outfit.woff2'],WAIT=2500;let slow1=false;
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 // github.io is shared with other sites, so only delete our own old caches
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('epic-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));

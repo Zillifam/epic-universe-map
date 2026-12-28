@@ -1,6 +1,6 @@
 """Builds uor.js (Universal Studios, Islands of Adventure, CityWalk) from OpenStreetMap.
 pip install shapely numpy pillow
-curl -o osm.json 'https://api.openstreetmap.org/api/0.6/map.json?bbox=-81.4745,28.4690,-81.4640,28.4815'
+curl -o osm.json 'https://api.openstreetmap.org/api/0.6/map.json?bbox=-81.4745,28.4655,-81.4598,28.4832'
 python3 tools/build_uor.py osm.json
 Edit PL for places, BOOTH for gates that are open, `extra` and the box() cuts for closed paths.
 OpenStreetMap still lists closed places, so check news before adding any."""
@@ -30,11 +30,13 @@ USF=poly(W[449808332]);IOA=rel(R[1124085]);CW=poly(W[449651135])
 import numpy as np
 from PIL import Image,ImageDraw
 from collections import deque
-W0,H0=1580,2160; gw,gh=W0//2,H0//2
+W0,H0=2160,2160; gw,gh=W0//2,H0//2
 del LANDS['Skull Island']
 usl=['New York','World Expo','Springfield','Hollywood','Minion Land on Illumination Avenue','San Francisco','Wizarding World - Diagon Alley','DreamWorks Land']
 ioal=[n for n in LANDS if n not in usl and n!='Universal Orlando']
-reg=unary_union([unary_union([LANDS[n] for n in usl]).buffer(60).buffer(-48),unary_union([LANDS[n] for n in ioal]).buffer(60).buffer(-48),CW.buffer(6),box(1120,1020,1260,1200),box(1000,1440,1130,1700)])
+# paths to the hotels you can walk from
+HOT=unary_union([box(1240,840,1740,1110),box(1640,40,2150,560),box(1640,400,1840,900),box(1080,1500,1270,2110)])
+reg=unary_union([HOT,unary_union([LANDS[n] for n in usl]).buffer(60).buffer(-48),unary_union([LANDS[n] for n in ioal]).buffer(60).buffer(-48),CW.buffer(6),box(1120,1020,1260,1200),box(1000,1440,1130,1700)])
 walk=[];priv=[]
 for e in list(W.values())+list(R.values()):
     t=T(e)
@@ -106,6 +108,8 @@ PL=[
 ('Camp Jurassic',0,'Show','IOA'),('Me Ship, The Olive',0,'Show','IOA'),('If I Ran the Zoo',0,'Show','IOA'),('Raptor Encounter',0,'Show','IOA'),('Jurassic Park Discovery Center',0,'Show','IOA'),('Ollivanders','Ollivanders in Hogsmeade','Show','IOA'),
 ('Confisco Grille',0,'Food','IOA'),('Crossaint Moon Bakery','Croissant Moon Bakery','Food','IOA'),('Backwater Bar',0,'Food','IOA'),('Starbucks@IOA','Starbucks in Islands of Adventure','Food','IOA'),('Cafe 4',0,'Food','IOA'),('Comic Strip Café','Comic Strip Cafe','Food','IOA'),("Dagwood's","Blondie's",'Food','IOA'),('The Burger Digs',0,'Food','IOA'),('Pizza Predattoria',0,'Food','IOA'),('The Watering Hole',0,'Food','IOA'),('Three Broomsticks',0,'Food','IOA'),("Hog's Head",0,'Food','IOA'),('Mythos',0,'Food','IOA'),("Fire Eater's Grill",0,'Food','IOA'),('Green Eggs and Ham',0,'Food','IOA'),('Circus McGurkus Cafe Stoo-Pendous','Circus McGurkus Cafe','Food','IOA'),('Moose Juice, Goose Juice',0,'Food','IOA'),
 ('First Aid','First Aid in Universal Studios','Help','USF')]
+# hotel doors on the park side. Inside the buildings isn't mapped, so they count as approximate
+HOTELS=[('Hard Rock Hotel',1414,855),('Loews Portofino Bay Hotel',1935,125),('Loews Royal Pacific Resort',1125,1975)]
 def pos(e): 
     if e['type']=='node': return N[e['id']]
     g=poly(e); return None if g.is_empty else g.representative_point().coords[0]
@@ -140,6 +144,11 @@ for e in E:
     n='Restroom in CityWalk' if pk=='CW' else f"Restroom by {near1['n']}" if dd<90 else f"Restroom in {w}"
     n={(1013,1644):'Restroom in Port of Entry, south side',(968,1524):'Restroom in Port of Entry, north side',(892,269):'Restroom in World Expo, by Diagon Alley'}.get((round(q[0]),round(q[1])),n)
     P.append(dict(n=n,k='Restroom',w=w,x=round(q[0]),y=round(q[1]),p=pk,**({'a':1} if near(*q)>22 else {})))
+# CityWalk, checked against 2026 guides. OpenStreetMap still lists some closed ones, so this is a fixed list
+CWP=[(n,'Food',x,y) for n,x,y in [('Toothsome Chocolate Emporium',1039,1418),('Hard Rock Cafe',1073,1297),('Jimmy Buffett\'s Margaritaville',1226,1542),('Lone Palm Airport',1175,1511),('Antojitos Mexican Food',1294,1575),('Bigfire',1284,1495),("Pat O'Brien's",1404,1515),('Bob Marley: A Tribute to Freedom',1435,1456),('The Cowfish',1389,1436),('Vivo Italian Kitchen',1374,1444),('Red Oven Pizza Bakery',1393,1420),('Bubba Gump Shrimp Co.',1490,1381),('NBC Sports Grill & Brew',1334,1245),('Voodoo Doughnut',1359,1290),('Starbucks in CityWalk',1466,1386),('Cold Stone Creamery',1419,1405),('Cinnabon in CityWalk',1391,1368),("Fat One's Hot Dogs & Italian Ice",1337,1516),('Fat Tuesday',1372,1547),('Five Guys',1407,1340),('Panda Express',1396,1351),("Moe's Southwest Grill",1386,1356),('Bread Box',1413,1303),("Auntie Anne's in CityWalk",1297,1365)]]
+CWP+=[(n,'Shop',x,y) for n,x,y in [('Universal Studios Store in CityWalk',1366,1366),('Universal Legacy Store',1342,1489),('Quiet Flight Surf Shop',1413,1359),('Hart & Huntington Tattoo',1384,1335),('Cinemark movie theater',1415,1279),('Hollywood Drive-In Golf',1515,1318),("Universal's Great Movie Escape",1275,1557),('Red Coconut Club',1461,1418)]]
+P+= [dict(n=n,k=k,w='CityWalk',x=x,y=y,p='CW',**({'a':1} if near(x,y)>22 else {})) for n,k,x,y in CWP]
+P+= [dict(n=n,k='Hotel',w='Hotels',x=x,y=y,p='CW',a=1) for n,x,y in HOTELS]
 P+= [dict(n='Universal Studios entrance and exit',k='Help',w='Hollywood',x=1160,y=1072,p='USF'),dict(n='Islands of Adventure entrance and exit',k='Help',w='Port of Entry',x=1010,y=1564,p='IOA')]
 for p in P: print(p['k'][:4],p['p'],p['w'],'|',p['n'],p['x'],p['y'],round(near(p['x'],p['y'])),'approx' if p.get('a') else '')
 assert len({p['n'] for p in P})==len(P)
@@ -150,7 +159,7 @@ def path(g,tol=.9,mn=14):
         if p.geom_type!='Polygon' or p.area<mn:continue
         for r in [p.exterior,*p.interiors]: o.append('M'+'L'.join(f'{x:.0f} {y:.0f}' for x,y in list(r.coords)[:-1])+'Z')
     return ''.join(o)
-fr=box(-60,-60,W0+60,H0+60);big=unary_union([uz,iz,CW]).buffer(90)
+fr=box(-60,-60,W0+60,H0+60);big=unary_union([uz,iz,CW,HOT]).buffer(90)
 L=dict(bld=[],water=[],grass=[],tree=[])
 for e in list(W.values())+list(R.values()):
     t=T(e);k='bld' if t.get('building') else 'water' if t.get('natural')=='water' or t.get('leisure')=='swimming_pool' else 'tree' if t.get('landuse')=='forest' or t.get('natural') in('wood','scrub') else 'grass' if t.get('landuse')=='grass' or t.get('leisure')=='garden' else None
@@ -162,9 +171,14 @@ layers['walk']=path(walk,.6,20)
 COL={'New York':'#a0522d','World Expo':'#4a6fa5','Springfield':'#b58900','Hollywood':'#b03a5b','Minion Land on Illumination Avenue':'#c98a00','San Francisco':'#2f7f86','Wizarding World - Diagon Alley':'#4b3f72','DreamWorks Land':'#3f8f3a','Port of Entry':'#a0692a','Marvel Super Hero Island':'#c0282d','Toon Lagoon':'#c2458c','Jurassic Park':'#2e7d3a','Wizarding World - Hogsmeade':'#3f4a78','The Lost Continent':'#7a6a3a','Seuss Landing':'#1f8fb8'}
 def mix(h): r=[int(h[i:i+2],16) for i in(1,3,5)];return '#'+''.join(f'{int(v*.55+235*.45):02x}' for v in r)
 Z=[[mix(COL[n]),path(LANDS[n].buffer(3),2)] for n in COL]
-WL=[[NM.get(n,n),*[round(v) for v in LANDS[n].centroid.coords[0]]] for n in COL]+[['CityWalk',1270,1380],['Skull Island',260,2070]]
-WC={NM.get(n,n):c for n,c in COL.items()}|{'CityWalk':'#5b6472','Skull Island':'#6b4a2b'}
+WL=[[NM.get(n,n),*[round(v) for v in LANDS[n].centroid.coords[0]]] for n in COL]+[['CityWalk',1270,1380],['Skull Island',260,2070],['Hard Rock Hotel',1510,770],['Portofino Bay',1930,215],['Royal Pacific',1190,2060]]
+WC={NM.get(n,n):c for n,c in COL.items()}|{'CityWalk':'#5b6472','Skull Island':'#6b4a2b','Hotels':'#8a4b08','Hard Rock Hotel':'#8a4b08','Portofino Bay':'#8a4b08','Royal Pacific':'#8a4b08'}
 import math
-out=dict(id='uor',key='uor1',name='Studios and Islands route finder',MAP=dict(layers=layers,grid=','.join(runs),inner=''),W=W0,H=H0,org=dict(lo=LO0,la=LA0,kx=KX,ky=KY,x0=0,y0=0),GPS=dict(lat=round(LA0-1100/KY,6),lon=round(LO0+1172/KX,6),ts=0),view=[[40,20],[1580,2120]],ok=[20,0,1580,2150],P=P,PORT=[['Universal Studios',1149,1067,'USF'],['Islands of Adventure',1000,1565,'IOA']],SIDE=[],Z=Z,WL=WL,WC=WC)
+STEPS=[]
+for e in W.values():
+    if T(e).get('highway')=='steps' and len(wl(e['id']))>1:
+        l=LineString(wl(e['id']));c=l.interpolate(.5,normalized=True)
+        if near(c.x,c.y)<4 and not (610<c.x<645 and 1915<c.y<1950): STEPS.append([round(c.x),round(c.y),round(l.length/2)+4])
+out=dict(STEPS=STEPS,id='uor',key='uor1',name='Studios and Islands route finder',MAP=dict(layers=layers,grid=','.join(runs),inner=''),W=W0,H=H0,org=dict(lo=LO0,la=LA0,kx=KX,ky=KY,x0=0,y0=0),GPS=dict(lat=round(LA0-1100/KY,6),lon=round(LO0+1172/KX,6),ts=0),view=[[40,20],[1580,2120]],ok=[20,0,2150,2150],P=P,PORT=[['Universal Studios',1149,1067,'USF'],['Islands of Adventure',1000,1565,'IOA']],SIDE=[],Z=Z,WL=WL,WC=WC)
 open(OUT,'w').write('// Universal Studios Florida, Islands of Adventure and CityWalk. Map data © OpenStreetMap contributors, ODbL\nself.UOR='+json.dumps(out,ensure_ascii=False,separators=(',',':'))+';\n')
 import os;print(os.path.getsize(OUT),{k:len(v) for k,v in layers.items()},len(out['MAP']['grid']))

@@ -11,6 +11,7 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 - `outfit.woff2`, `outfit-OFL.txt`: the Outfit font and its license, self-hosted so it works offline
 - `manifest.json`, `icon.png`: Home Screen app
 - `tests/check.py`: Playwright check with simulated GPS. Run `python3 tests/check.py`
+- `tests/view.py`: turning, full screen, compass. `tests/guide.py`: guidance, door fixes, GPS, filters, wait times. `tests/stepfree.py`: routes that avoid stairs in the other parks. All five can run at once
 - `tests/offline.py`: slow, stalled and no network. Run `python3 tests/offline.py`
 
 ## How it works
@@ -21,6 +22,12 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 - In `uor.js` places: `p` is the park, `u` a temporary closure note, `ue` the date the note stops showing.
 - `P` is the list of places: `n` name, `k` kind, `w` world, `x`,`y` position, `a:1` when the entrance is approximate.
 - `SIDE` lists walkways beside a portal that cost more, so routes go through the portal.
+- `next()` makes the next-step banner. The route is worked out again from each GPS fix, so the banner moves on by itself.
+- `steady()` averages GPS fixes and ignores weak ones. `stick()` keeps you on the path you were on, so drift can't hop through a wall.
+- "The door is here" saves a pin move on the phone (`pins-epic`, `pins-uor`). When someone sends a list, turn lat, lon into x, y with the formula above and change the pin in `P` or in `PL` in `tools/build_uor.py`, without the approximate flag.
+- Hotels are places of kind `Hotel`. `HN` is the chosen hotel, saved on the phone only (never commit whose hotel it is). "From my hotel" measures and starts walks there. Only Helios is a walk to Epic; the rest are a shuttle.
+- `F` holds the filters. `TALL` is rider heights in inches, `STEPS` is stairs for step-free routes.
+- Wait times come from the ThemeParks.wiki API with no key. Its free terms need the visible credit and at most one refresh every 5 minutes. `IDS` links its ids to our names. Waits over an hour old are hidden.
 - `flood()` is Dijkstra on the grid. `order()` finds the shortest order for up to 7 stops, then nearest next stop.
 - `steps()` writes the directions. `S` is the saved state (localStorage key `epic1`). `S.by` is `live`, `tap` or `gps`.
 - `V` is the view: `k` zoom, `x`,`y` offset, `r` turn. Use `scr()`, `inv()` and `center()` to convert, never `V.x` math by hand. Pins and labels undo the turn so they stay upright.
@@ -31,7 +38,7 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 ## Known gaps
 - Never tested on a real iPhone in the park by the author of this code
 - The Untrainable Dragon, Toothless and Viking Training Camp restroom entrances are approximate
-- No wait times. Closures in `uor.js` were checked against news on 2026-12-28 and will go out of date
+- Closures in `uor.js` were checked against news on 2026-12-28 and will go out of date
 - Universal Studios and Islands pins are building centers from OpenStreetMap, so many doors are approximate
 - Universal Studios and Islands have never been walked with the app. Construction walls move often, above all in the Lost Continent and CityWalk
 - Ride pins are matched from the park app's map, so queue entrances can be slightly off

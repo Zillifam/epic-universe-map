@@ -59,4 +59,25 @@ with sync_playwright() as p:
     g.evaluate("()=>{__t.S.stops=[];__t.go()}"); g.click("#b3"); g.wait_for_timeout(1200)
     ok = "Epic" in g.inner_text("#h"); bad += not ok
     print("PASS" if ok else "FAIL", "switching by hand to Epic Universe sticks")
+    # turn the map with two fingers, tap a pin while turned, north button, full screen
+    c = b.new_context(viewport={"width": 390, "height": 760}, has_touch=True)
+    g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); g.goto(url); g.wait_for_timeout(600)
+    cdp = c.new_cdp_session(g)
+    def two(deg0, deg1, x=180, y=220, R=70):
+        import math
+        at = lambda d: [{"x": x + s * R * math.cos(math.radians(d)), "y": y + s * R * math.sin(math.radians(d)), "id": i} for i, s in enumerate((1, -1))]
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": at(deg0)})
+        for k in range(1, 21): cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": at(deg0 + (deg1 - deg0) * k / 20)})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); g.wait_for_timeout(150)
+    def check(name, ok, note=""):
+        global bad
+        ok = ok and not errs; bad += not ok; print("PASS" if ok else "FAIL", name, errs or note)
+    two(0, 5); check("a small wobble doesn't turn the map", g.evaluate("__t.V.r") == 0 and not g.is_visible("#n"))
+    two(0, 90); a = g.evaluate("__t.V.r*180/Math.PI"); check("two fingers turn the map", 65 < a <= 90 and g.is_visible("#n"), round(a))
+    g.click("#fs"); full = not g.is_visible("#p") and not g.is_visible("#top") and g.evaluate("document.getElementById('m').clientHeight") == 760 and g.is_visible("#osm")
+    check("full screen hides the title and panel, keeps the map credit", full)
+    q = g.evaluate("()=>{const t=__t,p=t.by('Stardust Racers');return t.scr(p.x,p.y)}")
+    g.touchscreen.tap(*q); g.wait_for_timeout(200)
+    check("tapping a pin on the turned, full screen map opens it", g.is_visible("#p") and g.inner_text("#p h2") == "Stardust Racers", g.inner_text("#p h2"))
+    g.click("#n"); check("north button straightens the map", g.evaluate("__t.V.r") == 0 and not g.is_visible("#n"))
 raise SystemExit(bad)

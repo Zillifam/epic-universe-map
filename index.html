@@ -20,12 +20,15 @@ h1{font-size:19px;line-height:1.1;margin:0}
 #fix{font-size:14px;color:#e3eeff;margin:2px 0 0}
 #z{position:absolute;right:10px;top:74px;z-index:1;display:grid;gap:8px}
 #z button{width:46px;background:var(--panel);color:var(--hot);font-weight:600;font-size:22px;border-radius:23px;box-shadow:0 1px 5px #0004}#z .t{font-size:13px}
+#n{position:absolute;left:10px;top:74px;z-index:1;width:46px;height:46px;padding:0;background:var(--panel);border-radius:23px;box-shadow:0 1px 5px #0004}#n[hidden]{display:none}#n svg{position:static;width:30px;height:30px;margin:auto}
+.full #top,.full #p{display:none}.full #z,.full #n{top:12px}
 #osm{position:absolute;right:6px;bottom:4px;font-size:13px;color:#1c2430;background:#fffc;padding:1px 6px;border-radius:6px}
 text{font-family:Outfit,sans-serif;font-weight:700;paint-order:stroke;stroke-linejoin:round;pointer-events:none}
 </style>
 <div id="m"><svg id="s" role="img" aria-label="Map of Epic Universe"><g id="g"></g></svg>
 <div id="top"><h1 id="h">Epic Universe route finder</h1><p id="fix"></p></div>
-<div id="z"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button class="t" id="me">Me</button></div>
+<div id="z"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button class="t" id="me">Me</button><button id="fs" aria-label="Full screen map" aria-pressed="false"></button></div>
+<button id="n" aria-label="Turn north back to the top" hidden><svg viewBox="-15 -15 30 30" aria-hidden="true"><path d="M0 -14L5 -3H-5Z" fill="#d3222a"/><text y="10" font-size="13" text-anchor="middle" fill="#1c2430">N</text></svg></button>
 <a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>
 <style>
 #p{background:var(--panel);border-radius:18px 18px 0 0;padding:14px 16px 16px;max-height:52dvh;overflow:auto;flex:none}
@@ -100,7 +103,9 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}},by=n=>P
 function order(N){const p=N.map(by);let best=1e9,o=N;if(N.length>7){const r=[...p],z=[];let c=S.start;while(r.length){r.sort((a,b)=>dist(c,a.c)-dist(c,b.c));const x=r.shift();z.push(x.n);c=x.c}return z}
  const go=(c,l,r,s)=>{if(s>=best)return;if(!r.length){best=s;o=l;return}r.forEach((x,i)=>go(x.c,[...l,x.n],r.filter((_,j)=>j!==i),s+dist(c,x.c)+x.g))};go(S.start,[],p,0);return o}
 // map
-const V={k:1,x:0,y:0};let cur=null,rest=[],st=[];
+const V={k:1,x:0,y:0,r:0}; // r: turn in radians
+const turn=(x,y,a=V.r)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)],scr=(x,y)=>{const q=turn(x*V.k,y*V.k);return[q[0]+V.x,q[1]+V.y]},inv=(x,y)=>turn((x-V.x)/V.k,(y-V.y)/V.k,-V.r),center=(q,cx,cy)=>{const t=turn(q[0]*V.k,q[1]*V.k);V.x=cx-t[0];V.y=cy-t[1]};
+let cur=null,rest=[],st=[];
 const WC=U?U.WC:{'Celestial Park':'#2a7ccb','Dark Universe':'#4a1a4d','Ministry of Magic':'#262449','Isle of Berk':'#d97700','Super Nintendo World':'#e0241c'};
 const L=MAP.layers,Z=U?U.Z:[['#77688f','0,560 425,560 425,1000 0,1000'],['#8b9cc6','480,0 840,0 800,456 480,456'],['#bf9164','800,600 1270,600 1270,1000 1010,960 1005,850 800,850'],['#d9a45f','380,942 700,925 700,1260 380,1260']];
 const base=`<rect x="-2000" y="-2000" width="5300" height="5300" fill="#93bd68"/><path d="${L.grass}" fill="#a8cf7a"/><path d="${L.tree}" fill="#6c9c49"/><path d="${L.water}" fill="#2d7fd6" stroke="#1f66b3" stroke-width="1"/><g stroke="#0003" stroke-width="1.2"><path d="${L.bld}" fill="#d9c49c"/></g>${Z.map((z,i)=>`<clipPath id="k${i}">${U?`<path d="${z[1]}"/>`:`<polygon points="${z[1]}"/>`}</clipPath><path clip-path="url(#k${i})" d="${L.bld}" fill="${z[0]}" stroke="#0003" stroke-width="1.2"/>`).join('')}<path d="${MAP.inner}" fill="none" stroke="#bfb9ad" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="${L.walk}" fill="#f1eee7" stroke="#bfb9ad" stroke-width="1"/><path d="${MAP.inner}" fill="none" stroke="#f1eee7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -108,25 +113,28 @@ const ic={Ride:c=>`<path d="M-5 -1H5L4 4H-4ZM-5 5.5H5" fill="${c}" stroke="${c}"
 $('g').innerHTML=`<g>${base}</g><g id="r"></g><g id="pins"></g>`;
 const WL=U?U.WL:[["Dark Universe",285,655],["Ministry of Magic",690,265],["Isle of Berk",1010,575],["Super Nintendo World",560,960],["Celestial Park",560,622],["Entrance",985,1115]];
 const box=()=>$('m').getBoundingClientRect();
-function draw(){const k=V.k,s=1/k;$('g').setAttribute('transform',`translate(${V.x} ${V.y}) scale(${k})`);
+function draw(){const k=V.k,s=1/k;$('g').setAttribute('transform',`translate(${V.x} ${V.y}) rotate(${V.r*180/Math.PI}) scale(${k})`);const up=`rotate(${-V.r*180/Math.PI}) scale(${s})`;$('n').hidden=!V.r;$('n').firstChild.style.transform=`rotate(${V.r}rad)`;
  const D=q=>'M'+q.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
  $('r').innerHTML=rest.map(q=>`<path d="${D(q)}" fill="none" stroke="#0067dc" opacity=".75" stroke-width="${4*s}" stroke-dasharray="${7*s}"/>`).join('')+(cur?`<path d="${D(cur)}" fill="none" stroke="#fff" stroke-width="${11*s}" stroke-linejoin="round" stroke-linecap="round"/><path d="${D(cur)}" fill="none" stroke="#0067dc" stroke-width="${6.5*s}" stroke-linejoin="round" stroke-linecap="round"/>`:'');
- let h='',used=[];const lab=(x,y,t,z,c,force)=>{const w=t.length*z*.54,a=[x*k-w/2,y*k-z,x*k+w/2,y*k+3];if(!force&&used.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]))return;used.push(a);h+=`<text x="${x}" y="${y}" font-size="${z*s}" stroke="${c}" stroke-width="${4.5*s}" text-anchor="middle" fill="#fff">${esc(t)}</text>`};
- S.stops.forEach((n,i)=>{const p=by(n);h+=`<circle cx="${p.x}" cy="${p.y}" r="${13*s}" fill="#0067dc" stroke="#fff" stroke-width="${2.5*s}"/><text x="${p.x}" y="${p.y+5*s}" font-size="${14*s}" text-anchor="middle" fill="#fff" style="stroke:none">${i+1}</text>`;lab(p.x,p.y+30*s,n.split(':')[0],14,'#0059bf',1)});
- if(k<1.3)WL.forEach(w=>lab(w[1],w[2],w[0],14,WC[w[0]]||'#2a7ccb'));
- for(const p of P){if(S.stops.includes(p.n))continue;if(p.k!=='Ride'&&k<1.1)continue;const z=k<.6?.62:k<1.1?.8:1,c=WC[p.w];h+=`<g transform="translate(${p.x} ${p.y}) scale(${s*z})"><circle r="11" fill="#fff" stroke="${c}" stroke-width="2.4"/>${ic[p.k](c)}</g>`;if(k>.9)lab(p.x,p.y+(12*z+15)*s,p.n.split(':')[0],13,c)}
+ let h='',used=[];const lab=(x,y,dy,t,z,c,force)=>{const w=t.length*z*.54,[X,Y]=scr(x,y),a=[X-w/2,Y+dy-z,X+w/2,Y+dy+3];if(!force&&used.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]))return;used.push(a);h+=`<text transform="translate(${x} ${y}) ${up}" y="${dy}" font-size="${z}" stroke="${c}" stroke-width="4.5" text-anchor="middle" fill="#fff">${esc(t)}</text>`};
+ S.stops.forEach((n,i)=>{const p=by(n);h+=`<circle cx="${p.x}" cy="${p.y}" r="${13*s}" fill="#0067dc" stroke="#fff" stroke-width="${2.5*s}"/><text transform="translate(${p.x} ${p.y}) ${up}" y="5" font-size="14" text-anchor="middle" fill="#fff" style="stroke:none">${i+1}</text>`;lab(p.x,p.y,30,n.split(':')[0],14,'#0059bf',1)});
+ if(k<1.3)WL.forEach(w=>lab(w[1],w[2],0,w[0],14,WC[w[0]]||'#2a7ccb'));
+ for(const p of P){if(S.stops.includes(p.n))continue;if(p.k!=='Ride'&&k<1.1)continue;const z=k<.6?.62:k<1.1?.8:1,c=WC[p.w];h+=`<g transform="translate(${p.x} ${p.y}) ${up} scale(${z})"><circle r="11" fill="#fff" stroke="${c}" stroke-width="2.4"/>${ic[p.k](c)}</g>`;if(k>.9)lab(p.x,p.y,12*z+15,p.n.split(':')[0],13,c)}
  const m=lead()?S.raw:xy(S.start);h+=`<circle cx="${m[0]}" cy="${m[1]}" r="${17*s}" fill="#0067dc" opacity=".25"/><circle cx="${m[0]}" cy="${m[1]}" r="${9*s}" fill="#0a7bff" stroke="#fff" stroke-width="${3*s}"/>`;
  $('pins').innerHTML=h}
-function fit(q){const b=box(),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),a=Math.min(...X),c=Math.max(...X),d=Math.min(...Y),e=Math.max(...Y);V.k=Math.min(3,(b.width-64)/Math.max(30,c-a),(b.height-160)/Math.max(30,e-d));V.x=b.width/2-20-(a+c)/2*V.k;V.y=b.height/2+34-(d+e)/2*V.k;draw()}
+function fit(q){if(q===VIEW)q=[q[0],q[1],[q[0][0],q[1][1]],[q[1][0],q[0][1]]];q=q.map(p=>turn(p[0],p[1]));const b=box(),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),a=Math.min(...X),c=Math.max(...X),d=Math.min(...Y),e=Math.max(...Y);V.k=Math.min(3,(b.width-64)/Math.max(30,c-a),(b.height-160)/Math.max(30,e-d));V.x=b.width/2-20-(a+c)/2*V.k;V.y=b.height/2+34-(d+e)/2*V.k;draw()}
 function zoom(f,cx,cy){const b=box();cx??=b.width/2;cy??=b.height/2;const n=Math.min(6,Math.max(.22,V.k*f));V.x=cx-(cx-V.x)*n/V.k;V.y=cy-(cy-V.y)*n/V.k;V.k=n;draw()}
-const pt=new Map;let mv=0,raf=0;const dr=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
-$('s').addEventListener('pointerdown',e=>{$('s').setPointerCapture(e.pointerId);if(!pt.size)mv=0;pt.set(e.pointerId,[e.clientX,e.clientY])});
-$('s').addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];mv+=hyp(o,n);if(pt.size===1){if(mv>8){V.x+=n[0]-o[0];V.y+=n[1]-o[1]}}else{mv+=20;const z=[...pt].find(x=>x[0]!==e.pointerId)[1],b=box(),f=hyp(n,z)/(hyp(o,z)||1),k=Math.min(6,Math.max(.22,V.k*f)),ox=(o[0]+z[0])/2-b.x,oy=(o[1]+z[1])/2-b.y,nx=(n[0]+z[0])/2-b.x,ny=(n[1]+z[1])/2-b.y;V.x=nx-(ox-V.x)*k/V.k;V.y=ny-(oy-V.y)*k/V.k;V.k=k}pt.set(e.pointerId,n);dr()});
-const up=e=>{if(!pt.delete(e.pointerId)||e.type!=='pointerup'||pt.size||mv>8)return;const b=box(),x=(e.clientX-b.x-V.x)/V.k,y=(e.clientY-b.y-V.y)/V.k;tap(x,y)};
+const pt=new Map;let mv=0,tw=0,raf=0;const dr=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+$('s').addEventListener('pointerdown',e=>{$('s').setPointerCapture(e.pointerId);if(!pt.size)mv=0;tw=0;pt.set(e.pointerId,[e.clientX,e.clientY])});
+$('s').addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];mv+=hyp(o,n);if(pt.size===1){if(mv>8){V.x+=n[0]-o[0];V.y+=n[1]-o[1]}}else{mv+=20;const z=[...pt].find(x=>x[0]!==e.pointerId)[1],b=box(),f=hyp(n,z)/(hyp(o,z)||1),k=Math.min(6,Math.max(.22,V.k*f)),ox=(o[0]+z[0])/2-b.x,oy=(o[1]+z[1])/2-b.y,nx=(n[0]+z[0])/2-b.x,ny=(n[1]+z[1])/2-b.y;
+  // a pinch wobbles a little, so only start turning after about 10 degrees
+  let da=Math.atan2(n[1]-z[1],n[0]-z[0])-Math.atan2(o[1]-z[1],o[0]-z[0]);da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(tw)<.17){tw+=da;da=0}
+  const t=turn((ox-V.x)*k/V.k,(oy-V.y)*k/V.k,da);V.x=nx-t[0];V.y=ny-t[1];V.k=k;V.r=Math.atan2(Math.sin(V.r+da),Math.cos(V.r+da))}pt.set(e.pointerId,n);dr()});
+const up=e=>{if(!pt.delete(e.pointerId)||e.type!=='pointerup'||pt.size||mv>8)return;const b=box();tap(...inv(e.clientX-b.x,e.clientY-b.y))};
 $('s').addEventListener('pointerup',up);$('s').addEventListener('pointercancel',up);
 $('s').addEventListener('wheel',e=>{e.preventDefault();const b=box();zoom(e.deltaY<0?1.15:.87,e.clientX-b.x,e.clientY-b.y)},{passive:false});
 function tap(x,y){let b=20/V.k,r=null;for(const p of P){if(p.k!=='Ride'&&V.k<1.1)continue;const d=hyp([x,y],[p.x,p.y]);if(d<b)b=d,r=p}
- if(r){$('p').innerHTML=`<h2>${esc(r.n)}</h2><p class="sub">${where(r)}, ${mn(walk(r))} walk${note(r)?`. ${note(r)}`:''}</p><div class="row"><button class="go" id="a1">Go here</button><button class="alt" id="a2">I'm here now</button><button class="alt" id="a3">Back</button></div>`;$('a1').onclick=()=>{S.stops=[r.n];go()};$('a2').onclick=()=>here(r.c);$('a3').onclick=()=>go(1)}
+ if(r){if(document.body.classList.contains('full'))full();$('p').innerHTML=`<h2>${esc(r.n)}</h2><p class="sub">${where(r)}, ${mn(walk(r))} walk${note(r)?`. ${note(r)}`:''}</p><div class="row"><button class="go" id="a1">Go here</button><button class="alt" id="a2">I'm here now</button><button class="alt" id="a3">Back</button></div>`;$('a1').onclick=()=>{S.stops=[r.n];go()};$('a2').onclick=()=>here(r.c);$('a3').onclick=()=>go(1)}
  else here(snap(x,y))}
 function here(c){follow=false;S.start=c;S.by='tap';S.ts=Date.now();S.stops=S.stops.filter(n=>by(n).c!==c);go(1)}
 const live=p=>{const la=ORG.la-(p.y-ORG.y0)/ORG.ky,lo=(p.x-ORG.x0)/ORG.kx+ORG.lo;return `https://maps.apple.com/?daddr=${la.toFixed(6)},${lo.toFixed(6)}&dirflg=w`};
@@ -136,7 +144,7 @@ function go(keep){S.stops=order(S.stops);save();cur=null;rest=[];st=[];
  const N=S.stops.map(by),t=N[0];cur=path(S.start,t.c);if(!t.a&&t.g>12)cur.push([t.x,t.y]);if(lead()>12)cur.unshift(S.raw);let c=t.c;for(const n of N.slice(1)){rest.push([...path(c,n.c),...(n.a?[]:[[n.x,n.y]])]);c=n.c}st=steps(cur,t);const l=len(cur),tot=l+rest.reduce((s,q)=>s+len(q),0);
  $('p').innerHTML=`<h2>${esc(t.n)}</h2><p class="sub">${mn(l)}, ${ft(l)}${N.length>1?`. Then ${N.slice(1).map(n=>esc(n.n)).join(', ')} (${mn(tot)} walking in all)`:''}${t.a?`. The exact door is approximate, so follow signs once you're in ${t.w}`:''}${note(t)?`. ${note(t)}`:''}</p><div class="row"><button class="go" id="c1">${N.length>1?'Arrived, next stop':'Arrived'}</button><button class="alt" id="c3">End route</button><button class="alt" id="c2">Change stops</button><a class="b alt" href="${live(t)}">Live GPS in Apple Maps</a></div><ol>${st.map((e,i)=>`<li><button data-i="${i}"><b>${ft(e.d)}</b><span>${esc(e.t)}</span></button></li>`).join('')}<li><button data-i="-1"><b>Arrive</b><span>${esc(t.n)}</span></button></li></ol>`;
  $('c1').onclick=()=>{if(S.by==='live'){S.stops=S.stops.slice(1);$('p').scrollTop=0;go();return}S.start=t.c;S.by='tap';S.ts=Date.now();S.stops=S.stops.slice(1);$('p').scrollTop=0;go()};$('c2').onclick=open;$('c3').onclick=()=>{S.stops=[];$('p').scrollTop=0;go()};
- $('p').querySelectorAll('ol button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,q=i<0?cur[cur.length-1]:cur[st[i].i],x=box();V.k=2.4;V.x=x.width/2-q[0]*2.4;V.y=x.height/2-q[1]*2.4;draw()});
+ $('p').querySelectorAll('ol button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,q=i<0?cur[cur.length-1]:cur[st[i].i],x=box();V.k=2.4;center(q,x.width/2,x.height/2);draw()});
  if(keep)draw();else requestAnimationFrame(()=>fit(cur))}
 // picker
 let sel=[],cat='Ride';const C=[['Ride','Rides'],['Food','Food'],['Show','Shows'],['Restroom','Restrooms'],['Help','First aid, lockers, exit']];
@@ -148,7 +156,12 @@ function list(){const q=$('q').value.trim().toLowerCase();$('cats').innerHTML=C.
  $('ok').textContent=sel.length>1?`Route ${sel.length} stops`:sel.length?'Show route':'Clear route'}
 function open(){sel=[...S.stops];$('q').value='';$('d').classList.add('on');list()}
 $('q').oninput=list;$('cl').onclick=()=>$('d').classList.remove('on');$('ok').onclick=()=>{S.stops=sel;$('d').classList.remove('on');$('p').scrollTop=0;go()};
-$('in').onclick=()=>zoom(1.5);$('out').onclick=()=>zoom(.67);$('me').onclick=()=>{follow=true;if(lx)track();const m=lead()?S.raw:xy(S.start),b=box();V.k=Math.max(V.k,1.8);V.x=b.width/2-m[0]*V.k;V.y=b.height/2-m[1]*V.k;draw()};
+$('in').onclick=()=>zoom(1.5);$('out').onclick=()=>zoom(.67);$('me').onclick=()=>{follow=true;if(lx)track();const m=lead()?S.raw:xy(S.start),b=box();V.k=Math.max(V.k,1.8);center(m,b.width/2,b.height/2);draw()};
+$('n').onclick=()=>{const b=box(),m=inv(b.width/2,b.height/2);V.r=0;center(m,b.width/2,b.height/2);draw()};
+// full screen: hide the title and the panel. Done in the page because iPhone Safari has no full screen for pages
+const FI=on=>`<svg viewBox="-11 -11 22 22" aria-hidden="true" style="position:static;width:22px;height:22px;margin:auto"><path d="${on?'M-8 -3H-3V-8M8 -3H3V-8M-8 3H-3V8M8 3H3V8':'M-8 -3V-8H-3M8 -3V-8H3M-8 3V8H-3M8 3V8H3'}" fill="none" stroke="#0067dc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function full(){let b=box();const m=inv(b.width/2,b.height/2),on=document.body.classList.toggle('full');b=box();center(m,b.width/2,b.height/2);$('fs').innerHTML=FI(on);$('fs').setAttribute('aria-pressed',on);$('fs').setAttribute('aria-label',on?'Leave full screen':'Full screen map');draw()}
+$('fs').innerHTML=FI(false);$('fs').onclick=full;
 addEventListener('resize',()=>draw());go();
 // live location: runs on open wherever the host page allows it, and follows until you tap a spot yourself
 const park=(k,by)=>{try{localStorage.setItem('park',k);if(by)sessionStorage.setItem('picked','1')}catch{return}location.reload()};
@@ -162,6 +175,6 @@ const got=p=>{const c=p.coords,[x,y]=pos(c.longitude,c.latitude);
 const track=()=>{const c=snap(...lx);if(!first&&S.by==='live'&&hyp(lx,S.raw)<6)return;S.start=c;S.raw=[...lx];S.by='live';S.ts=Date.now();if($('a1')||$('d').classList.contains('on')){draw();return}const y=$('p').scrollTop;go(!first);$('p').scrollTop=y;first=false};
 const lost=e=>{if(e.code===1)noloc=true;if(S.by==='live'){S.by='tap'}if(!$('a1'))go(1)};if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.geolocation?.watchPosition(got,lost,{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}catch{}
-window.__t={P,S,path,steps,dist,len,by,go,snap,G,fl};
+window.__t={V,scr,inv,P,S,path,steps,dist,len,by,go,snap,G,fl};
 }
 </script></body></html>

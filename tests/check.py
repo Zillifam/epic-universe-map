@@ -35,4 +35,28 @@ with sync_playwright() as p:
           const q=t.path(a.c,z.c);if(!q.some(p=>Math.hypot(p[0]-x,p[1]-y)<9))o.push(a.n+' > '+z.n)}return o}""", [w, x, y])
         bad += bool(r)
         print("FAIL" if r else "PASS", "routes go in the portal:", w, r[:3] or "")
+    # the other two parks: opens on the right map by itself, finds the nearest restroom, uses the gates
+    for name, (lat, lon, want) in {
+        "Universal Studios, New York": (28.4764, -81.4688, None),
+        "Universal Studios, Springfield": (28.4790, -81.4680, "Restroom by Bumblebee Man Taco Truck"),
+        "Islands, Hogsmeade": (28.4726, -81.4730, "Restroom by Hog's Head"),
+        "Islands, Port of Entry": (28.4720, -81.4692, "Restroom by Backwater Bar"),
+    }.items():
+        c = b.new_context(viewport={"width": 390, "height": 760}, permissions=["geolocation"], geolocation={"latitude": lat, "longitude": lon})
+        g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e)))
+        g.goto(url); g.wait_for_timeout(1500)
+        live = "live GPS" in g.inner_text("#fix") and "Studios" in g.inner_text("#h")
+        g.click("#b2"); g.wait_for_timeout(200); got = g.inner_text("#p h2")
+        ok = live and (not want or got == want) and got.startswith("Restroom") and not errs; bad += not ok
+        print("PASS" if ok else "FAIL", name, "->", got, errs or "")
+    r = g.evaluate("""()=>{const t=__t,o=[],by=t.by,A=t.P[0];
+      for(const p of t.P){const d=t.dist(A.c,p.c);if(!(d<9000))o.push('unreachable '+p.n)}
+      for(const a of t.P.filter(p=>p.p==='USF'&&p.k==='Ride'))for(const z of t.P.filter(p=>p.p==='IOA'&&p.k==='Ride')){
+        const s=t.steps(t.path(a.c,z.c),z).map(e=>e.t).join('|');if(!/out through the Universal Studios gates.*in through the Islands/.test(s))o.push(a.n+' > '+z.n)}
+      for(const n of ['Mystic','Sugrue','Thunder Falls','Animal Actors','Supercharged','Poseidon'])if(t.P.some(p=>p.n.includes(n)))o.push('closed: '+n);
+      return o}""")
+    bad += bool(r); print("FAIL" if r else "PASS", "every place reachable, routes between parks use both gates, no closed places", r[:4] or "")
+    g.evaluate("()=>{__t.S.stops=[];__t.go()}"); g.click("#b3"); g.wait_for_timeout(1200)
+    ok = "Epic" in g.inner_text("#h"); bad += not ok
+    print("PASS" if ok else "FAIL", "switching by hand to Epic Universe sticks")
 raise SystemExit(bad)

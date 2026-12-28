@@ -50,7 +50,10 @@ with sync_playwright() as p:
             s, note = time.time() - t, ""
         except Exception as e: s, note = 99, str(e).splitlines()[0]
         font = g.evaluate("document.fonts.load('700 20px Outfit').then(f=>f.length>0,()=>false)") if s < 6 else None
-        check(f"opens within 6 s with network '{mode}'", s < 6 and font, f"{s:.1f} s, font {font} {note}")
+        check(f"opens within 4 s with network '{mode}'", s < 4 and font, f"{s:.1f} s, font {font} {note}")
+    g.click("#b3"); g.wait_for_timeout(1500)
+    check("the other parks' map opens with no network", "Studios" in g.inner_text("#h"))
+    g.click("#b3"); g.wait_for_timeout(1500)
     mode = "ok"
     # the newest map must still win when the signal is good
     g.goto(url); g.evaluate("(async()=>{const k=(await caches.keys()).filter(k=>k.startsWith('epic-'));for(const n of k)await(await caches.open(n)).put('./',new Response('STALE'))})()")

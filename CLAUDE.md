@@ -17,6 +17,7 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 - lon/lat to map: `x = (lon + 81.446999) * 148257 + 759.5`, `y = (28.440202 - lat) * 168608 + 806`
 - `MAP.layers` holds SVG paths. `MAP.grid` is a run-length walkway grid (base 36, 635 x 630 cells, 2 units a cell, first run is not walkable). `MAP.inner` holds the Super Nintendo World paths.
 - `P` is the list of places: `n` name, `k` kind, `w` world, `x`,`y` position, `a:1` when the entrance is approximate.
+- `SIDE` lists walkways beside a portal that cost more, so routes go through the portal.
 - `flood()` is Dijkstra on the grid. `order()` finds the shortest order for up to 7 stops, then nearest next stop.
 - `steps()` writes the directions. `S` is the saved state (localStorage key `epic1`). `S.by` is `live`, `tap` or `gps`.
 - Tapping the map stops live following. The Me button restarts it.

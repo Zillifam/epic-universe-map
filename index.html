@@ -21,6 +21,7 @@ h1{font-size:19px;line-height:1.1;margin:0}
 #z{position:absolute;right:10px;top:74px;z-index:1;display:grid;gap:8px}
 #z button{width:46px;background:var(--panel);color:var(--hot);font-weight:600;font-size:22px;border-radius:23px;box-shadow:0 1px 5px #0004}#z .t{font-size:13px}
 #n{position:absolute;left:10px;top:74px;z-index:1;width:46px;height:46px;padding:0;background:var(--panel);border-radius:23px;box-shadow:0 1px 5px #0004}#n[hidden]{display:none}#n svg{position:static;width:30px;height:30px;margin:auto}
+#z [aria-pressed=true].t{background:var(--hot);color:#fff}
 .full #top,.full #p{display:none}.full #z,.full #n{top:12px}
 #osm{position:absolute;right:6px;bottom:4px;font-size:13px;color:#1c2430;background:#fffc;padding:1px 6px;border-radius:6px}
 text{font-family:Outfit,sans-serif;font-weight:700;paint-order:stroke;stroke-linejoin:round;pointer-events:none}
@@ -103,6 +104,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}},by=n=>P
 function order(N){const p=N.map(by);let best=1e9,o=N;if(N.length>7){const r=[...p],z=[];let c=S.start;while(r.length){r.sort((a,b)=>dist(c,a.c)-dist(c,b.c));const x=r.shift();z.push(x.n);c=x.c}return z}
  const go=(c,l,r,s)=>{if(s>=best)return;if(!r.length){best=s;o=l;return}r.forEach((x,i)=>go(x.c,[...l,x.n],r.filter((_,j)=>j!==i),s+dist(c,x.c)+x.g))};go(S.start,[],p,0);return o}
 // map
+// face: the map turns with you. head: the way you face, radians from true north
+let face=false,head=null;const me=()=>lead()?S.raw:xy(S.start);
 const V={k:1,x:0,y:0,r:0}; // r: turn in radians
 const turn=(x,y,a=V.r)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)],scr=(x,y)=>{const q=turn(x*V.k,y*V.k);return[q[0]+V.x,q[1]+V.y]},inv=(x,y)=>turn((x-V.x)/V.k,(y-V.y)/V.k,-V.r),center=(q,cx,cy)=>{const t=turn(q[0]*V.k,q[1]*V.k);V.x=cx-t[0];V.y=cy-t[1]};
 let cur=null,rest=[],st=[];
@@ -120,15 +123,16 @@ function draw(){const k=V.k,s=1/k;$('g').setAttribute('transform',`translate(${V
  S.stops.forEach((n,i)=>{const p=by(n);h+=`<circle cx="${p.x}" cy="${p.y}" r="${13*s}" fill="#0067dc" stroke="#fff" stroke-width="${2.5*s}"/><text transform="translate(${p.x} ${p.y}) ${up}" y="5" font-size="14" text-anchor="middle" fill="#fff" style="stroke:none">${i+1}</text>`;lab(p.x,p.y,30,n.split(':')[0],14,'#0059bf',1)});
  if(k<1.3)WL.forEach(w=>lab(w[1],w[2],0,w[0],14,WC[w[0]]||'#2a7ccb'));
  for(const p of P){if(S.stops.includes(p.n))continue;if(p.k!=='Ride'&&k<1.1)continue;const z=k<.6?.62:k<1.1?.8:1,c=WC[p.w];h+=`<g transform="translate(${p.x} ${p.y}) ${up} scale(${z})"><circle r="11" fill="#fff" stroke="${c}" stroke-width="2.4"/>${ic[p.k](c)}</g>`;if(k>.9)lab(p.x,p.y,12*z+15,p.n.split(':')[0],13,c)}
- const m=lead()?S.raw:xy(S.start);h+=`<circle cx="${m[0]}" cy="${m[1]}" r="${17*s}" fill="#0067dc" opacity=".25"/><circle cx="${m[0]}" cy="${m[1]}" r="${9*s}" fill="#0a7bff" stroke="#fff" stroke-width="${3*s}"/>`;
+ const m=me();if(head!=null)h+=`<path transform="translate(${m[0]} ${m[1]}) rotate(${head*180/Math.PI}) scale(${s})" d="M0 0L-17 -38Q0 -46 17 -38Z" fill="#0a7bff" opacity=".4"/>`;h+=`<circle cx="${m[0]}" cy="${m[1]}" r="${17*s}" fill="#0067dc" opacity=".25"/><circle cx="${m[0]}" cy="${m[1]}" r="${9*s}" fill="#0a7bff" stroke="#fff" stroke-width="${3*s}"/>`;
  $('pins').innerHTML=h}
-function fit(q){if(q===VIEW)q=[q[0],q[1],[q[0][0],q[1][1]],[q[1][0],q[0][1]]];q=q.map(p=>turn(p[0],p[1]));const b=box(),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),a=Math.min(...X),c=Math.max(...X),d=Math.min(...Y),e=Math.max(...Y);V.k=Math.min(3,(b.width-64)/Math.max(30,c-a),(b.height-160)/Math.max(30,e-d));V.x=b.width/2-20-(a+c)/2*V.k;V.y=b.height/2+34-(d+e)/2*V.k;draw()}
+function fit(q){if(face&&q!==VIEW){V.k=Math.max(V.k,1.8);aim();return}
+ if(q===VIEW)q=[q[0],q[1],[q[0][0],q[1][1]],[q[1][0],q[0][1]]];q=q.map(p=>turn(p[0],p[1]));const b=box(),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),a=Math.min(...X),c=Math.max(...X),d=Math.min(...Y),e=Math.max(...Y);V.k=Math.min(3,(b.width-64)/Math.max(30,c-a),(b.height-160)/Math.max(30,e-d));V.x=b.width/2-20-(a+c)/2*V.k;V.y=b.height/2+34-(d+e)/2*V.k;draw()}
 function zoom(f,cx,cy){const b=box();cx??=b.width/2;cy??=b.height/2;const n=Math.min(6,Math.max(.22,V.k*f));V.x=cx-(cx-V.x)*n/V.k;V.y=cy-(cy-V.y)*n/V.k;V.k=n;draw()}
 const pt=new Map;let mv=0,tw=0,raf=0;const dr=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 $('s').addEventListener('pointerdown',e=>{$('s').setPointerCapture(e.pointerId);if(!pt.size)mv=0;tw=0;pt.set(e.pointerId,[e.clientX,e.clientY])});
-$('s').addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];mv+=hyp(o,n);if(pt.size===1){if(mv>8){V.x+=n[0]-o[0];V.y+=n[1]-o[1]}}else{mv+=20;const z=[...pt].find(x=>x[0]!==e.pointerId)[1],b=box(),f=hyp(n,z)/(hyp(o,z)||1),k=Math.min(6,Math.max(.22,V.k*f)),ox=(o[0]+z[0])/2-b.x,oy=(o[1]+z[1])/2-b.y,nx=(n[0]+z[0])/2-b.x,ny=(n[1]+z[1])/2-b.y;
+$('s').addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];mv+=hyp(o,n);if(pt.size===1){if(mv>8){setFace(false);V.x+=n[0]-o[0];V.y+=n[1]-o[1]}}else{mv+=20;const z=[...pt].find(x=>x[0]!==e.pointerId)[1],b=box(),f=hyp(n,z)/(hyp(o,z)||1),k=Math.min(6,Math.max(.22,V.k*f)),ox=(o[0]+z[0])/2-b.x,oy=(o[1]+z[1])/2-b.y,nx=(n[0]+z[0])/2-b.x,ny=(n[1]+z[1])/2-b.y;
   // a pinch wobbles a little, so only start turning after about 10 degrees
-  let da=Math.atan2(n[1]-z[1],n[0]-z[0])-Math.atan2(o[1]-z[1],o[0]-z[0]);da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(tw)<.17){tw+=da;da=0}
+  let da=Math.atan2(n[1]-z[1],n[0]-z[0])-Math.atan2(o[1]-z[1],o[0]-z[0]);da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(tw)<.17){tw+=da;da=0}else setFace(false);
   const t=turn((ox-V.x)*k/V.k,(oy-V.y)*k/V.k,da);V.x=nx-t[0];V.y=ny-t[1];V.k=k;V.r=Math.atan2(Math.sin(V.r+da),Math.cos(V.r+da))}pt.set(e.pointerId,n);dr()});
 const up=e=>{if(!pt.delete(e.pointerId)||e.type!=='pointerup'||pt.size||mv>8)return;const b=box();tap(...inv(e.clientX-b.x,e.clientY-b.y))};
 $('s').addEventListener('pointerup',up);$('s').addEventListener('pointercancel',up);
@@ -140,12 +144,12 @@ function here(c){follow=false;S.start=c;S.by='tap';S.ts=Date.now();S.stops=S.sto
 const live=p=>{const la=ORG.la-(p.y-ORG.y0)/ORG.ky,lo=(p.x-ORG.x0)/ORG.kx+ORG.lo;return `https://maps.apple.com/?daddr=${la.toFixed(6)},${lo.toFixed(6)}&dirflg=w`};
 function go(keep){S.stops=order(S.stops);save();cur=null;rest=[];st=[];
  $('fix').textContent=S.by==='live'?'Blue dot: live GPS':S.by==='gps'?(noloc?'Location is off. Tap the map where you are':'Finding you. Starting at the entrance for now'):'Blue dot: where you last marked yourself';
- if(!S.stops.length){$('p').innerHTML=`<h2>Where to next?</h2><p class="sub">Pick one place, or several and I'll order them for the least walking. Moved since the last fix? Tap the map where you are. Unofficial fan-made map.</p><div class="row"><button class="go" id="b1">Choose places</button><button class="alt" id="b2">Nearest restroom</button>${self.UOR?`<button class="alt" id="b3">Switch to ${U?'Epic Universe':'Studios and Islands'}</button>`:''}</div>`;$('b1').onclick=open;if($('b3'))$('b3').onclick=()=>park(U?'epic':'uor',1);$('b2').onclick=()=>{S.stops=[P.filter(p=>p.k==='Restroom').sort((a,b)=>walk(a)-walk(b))[0].n];go()};if(keep)draw();else fit(VIEW);return}
+ if(!S.stops.length){$('p').innerHTML=`<h2>Where to next?</h2><p class="sub">Pick one place, or several and I'll order them for the least walking. Moved since the last fix? Tap the map where you are. Unofficial fan-made map.</p><div class="row"><button class="go" id="b1">Choose places</button><button class="alt" id="b2">Nearest restroom</button>${self.UOR?`<button class="alt" id="b3">Switch to ${U?'Epic Universe':'Studios and Islands'}</button>`:''}</div>`;$('b1').onclick=open;if($('b3'))$('b3').onclick=()=>park(U?'epic':'uor',1);$('b2').onclick=()=>{S.stops=[P.filter(p=>p.k==='Restroom').sort((a,b)=>walk(a)-walk(b))[0].n];go()};if(keep||face)face?aim():draw();else fit(VIEW);return}
  const N=S.stops.map(by),t=N[0];cur=path(S.start,t.c);if(!t.a&&t.g>12)cur.push([t.x,t.y]);if(lead()>12)cur.unshift(S.raw);let c=t.c;for(const n of N.slice(1)){rest.push([...path(c,n.c),...(n.a?[]:[[n.x,n.y]])]);c=n.c}st=steps(cur,t);const l=len(cur),tot=l+rest.reduce((s,q)=>s+len(q),0);
  $('p').innerHTML=`<h2>${esc(t.n)}</h2><p class="sub">${mn(l)}, ${ft(l)}${N.length>1?`. Then ${N.slice(1).map(n=>esc(n.n)).join(', ')} (${mn(tot)} walking in all)`:''}${t.a?`. The exact door is approximate, so follow signs once you're in ${t.w}`:''}${note(t)?`. ${note(t)}`:''}</p><div class="row"><button class="go" id="c1">${N.length>1?'Arrived, next stop':'Arrived'}</button><button class="alt" id="c3">End route</button><button class="alt" id="c2">Change stops</button><a class="b alt" href="${live(t)}">Live GPS in Apple Maps</a></div><ol>${st.map((e,i)=>`<li><button data-i="${i}"><b>${ft(e.d)}</b><span>${esc(e.t)}</span></button></li>`).join('')}<li><button data-i="-1"><b>Arrive</b><span>${esc(t.n)}</span></button></li></ol>`;
  $('c1').onclick=()=>{if(S.by==='live'){S.stops=S.stops.slice(1);$('p').scrollTop=0;go();return}S.start=t.c;S.by='tap';S.ts=Date.now();S.stops=S.stops.slice(1);$('p').scrollTop=0;go()};$('c2').onclick=open;$('c3').onclick=()=>{S.stops=[];$('p').scrollTop=0;go()};
- $('p').querySelectorAll('ol button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,q=i<0?cur[cur.length-1]:cur[st[i].i],x=box();V.k=2.4;center(q,x.width/2,x.height/2);draw()});
- if(keep)draw();else requestAnimationFrame(()=>fit(cur))}
+ $('p').querySelectorAll('ol button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,q=i<0?cur[cur.length-1]:cur[st[i].i],x=box();setFace(false);V.k=2.4;center(q,x.width/2,x.height/2);draw()});
+ if(keep)face?aim():draw();else requestAnimationFrame(()=>fit(cur))}
 // picker
 let sel=[],cat='Ride';const C=[['Ride','Rides'],['Food','Food'],['Show','Shows'],['Restroom','Restrooms'],['Help','First aid, lockers, exit']];
 function list(){const q=$('q').value.trim().toLowerCase();$('cats').innerHTML=C.map(c=>`<button data-c="${c[0]}" aria-pressed="${!q&&c[0]===cat}">${c[1]}</button>`).join('');
@@ -156,13 +160,28 @@ function list(){const q=$('q').value.trim().toLowerCase();$('cats').innerHTML=C.
  $('ok').textContent=sel.length>1?`Route ${sel.length} stops`:sel.length?'Show route':'Clear route'}
 function open(){sel=[...S.stops];$('q').value='';$('d').classList.add('on');list()}
 $('q').oninput=list;$('cl').onclick=()=>$('d').classList.remove('on');$('ok').onclick=()=>{S.stops=sel;$('d').classList.remove('on');$('p').scrollTop=0;go()};
-$('in').onclick=()=>zoom(1.5);$('out').onclick=()=>zoom(.67);$('me').onclick=()=>{follow=true;if(lx)track();const m=lead()?S.raw:xy(S.start),b=box();V.k=Math.max(V.k,1.8);center(m,b.width/2,b.height/2);draw()};
-$('n').onclick=()=>{const b=box(),m=inv(b.width/2,b.height/2);V.r=0;center(m,b.width/2,b.height/2);draw()};
+$('in').onclick=()=>zoom(1.5);$('out').onclick=()=>zoom(.67);$('me').onclick=()=>{follow=true;if(lx)track();const m=me(),b=box();V.k=Math.max(V.k,1.8);compass(1);center(m,b.width/2,b.height/2);draw()};
+$('n').onclick=()=>{setFace(false);keepFace(0);const b=box(),m=inv(b.width/2,b.height/2);V.r=0;center(m,b.width/2,b.height/2);draw()};
 // full screen: hide the title and the panel. Done in the page because iPhone Safari has no full screen for pages
 const FI=on=>`<svg viewBox="-11 -11 22 22" aria-hidden="true" style="position:static;width:22px;height:22px;margin:auto"><path d="${on?'M-8 -3H-3V-8M8 -3H3V-8M-8 3H-3V8M8 3H3V8':'M-8 -3V-8H-3M8 -3V-8H3M-8 3V8H-3M8 3V8H3'}" fill="none" stroke="#0067dc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function full(){let b=box();const m=inv(b.width/2,b.height/2),on=document.body.classList.toggle('full');b=box();center(m,b.width/2,b.height/2);$('fs').innerHTML=FI(on);$('fs').setAttribute('aria-pressed',on);$('fs').setAttribute('aria-label',on?'Leave full screen':'Full screen map');draw()}
 $('fs').innerHTML=FI(false);$('fs').onclick=full;
-addEventListener('resize',()=>draw());go();
+// facing: Me turns it on. Dragging or twisting pauses it until Me is tapped again; the north button turns it off
+const setFace=on=>{if(face===on)return;face=on;$('me').setAttribute('aria-pressed',on);if(on)aim()},keepFace=v=>{try{localStorage.setItem('face',v)}catch{}};
+function aim(){const b=box();if(head!=null)V.r=wrap(-head);center(me(),b.width/2,b.height*(document.body.classList.contains('full')?.6:.55));draw()}
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),DEC=-7; // Orlando: magnetic north is about 7 degrees west of true north
+let hs=null,shown=null,at=0,want=false,on=false;
+function turned(e){let h=e.webkitCompassHeading;if(h==null){if(!e.absolute||e.alpha==null)return;h=360-e.alpha}else if(e.webkitCompassAccuracy<0)return;
+ h=wrap((h+DEC+(screen.orientation?.angle??self.orientation??0))*Math.PI/180);hs=hs==null?h:wrap(hs+wrap(h-hs)*.25);
+ if(want){want=false;head=shown=hs;keepFace(1);setFace(true);return}
+ const t=performance.now();if(pt.size||t-at<66||shown!=null&&Math.abs(wrap(hs-shown))<(face?.02:.09))return;at=t;head=shown=hs;if(face)aim();else dr()}
+async function compass(ask){const D=self.DeviceOrientationEvent;if(!D)return;want=true;
+ if(on)return;
+ try{if(D.requestPermission&&await D.requestPermission()!=='granted')throw 0}catch{want=false;if(ask)$('fix').textContent="Compass access is off, so the map won't turn with you";return}
+ if(!on){on=true;addEventListener('ondeviceorientationabsolute' in self?'deviceorientationabsolute':'deviceorientation',turned)}}
+// iPhone only allows the compass after a tap, so pick it up again on the first one
+let was=0;try{was=+localStorage.getItem('face')}catch{}if(was)$('m').parentNode.addEventListener('click',e=>{if(!e.target.closest('#me,#n'))compass()},{once:true,capture:true});
+addEventListener('resize',()=>face?aim():draw());go();
 // live location: runs on open wherever the host page allows it, and follows until you tap a spot yourself
 const park=(k,by)=>{try{localStorage.setItem('park',k);if(by)sessionStorage.setItem('picked','1')}catch{return}location.reload()};
 const EPIC={org:{lo:-81.446999,la:28.440202,kx:148257,ky:168608,x0:759.5,y0:806},ok:[150,250,1200,1230]},inside=(q,o)=>q[0]>=o[0]&&q[0]<=o[2]&&q[1]>=o[1]&&q[1]<=o[3];
@@ -172,9 +191,9 @@ const got=p=>{const c=p.coords,[x,y]=pos(c.longitude,c.latitude);
   if(o&&!picked&&inside(pos(c.longitude,c.latitude,o.org),o.ok)){park(U?'epic':'uor');return}
   $('fix').textContent="You're outside the park, so tap the map to set a start";return}
  lx=[x,y];if(follow)track()};
-const track=()=>{const c=snap(...lx);if(!first&&S.by==='live'&&hyp(lx,S.raw)<6)return;S.start=c;S.raw=[...lx];S.by='live';S.ts=Date.now();if($('a1')||$('d').classList.contains('on')){draw();return}const y=$('p').scrollTop;go(!first);$('p').scrollTop=y;first=false};
+const track=()=>{const c=snap(...lx);if(!first&&S.by==='live'&&hyp(lx,S.raw)<6)return;S.start=c;S.raw=[...lx];S.by='live';S.ts=Date.now();if($('a1')||$('d').classList.contains('on')){face?aim():draw();return}const y=$('p').scrollTop;go(!first);$('p').scrollTop=y;first=false};
 const lost=e=>{if(e.code===1)noloc=true;if(S.by==='live'){S.by='tap'}if(!$('a1'))go(1)};if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.geolocation?.watchPosition(got,lost,{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}catch{}
-window.__t={V,scr,inv,P,S,path,steps,dist,len,by,go,snap,G,fl};
+window.__t={V,me,face:()=>face,scr,inv,P,S,path,steps,dist,len,by,go,snap,G,fl};
 }
 </script></body></html>

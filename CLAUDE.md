@@ -24,6 +24,7 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 - `flood()` is Dijkstra on the grid. `order()` finds the shortest order for up to 7 stops, then nearest next stop.
 - `steps()` writes the directions. `S` is the saved state (localStorage key `epic1`). `S.by` is `live`, `tap` or `gps`.
 - `V` is the view: `k` zoom, `x`,`y` offset, `r` turn. Use `scr()`, `inv()` and `center()` to convert, never `V.x` math by hand. Pins and labels undo the turn so they stay upright.
+- `face` turns the map with the phone's compass and keeps you centered. Me turns it on (iPhone needs a tap for permission), dragging or twisting pauses it, the north button turns it off. `localStorage.face` remembers it.
 - The `full` class on `body` is full screen: it hides the title and panel. Tapping a pin leaves it.
 - Tapping the map stops live following. The Me button restarts it.
 

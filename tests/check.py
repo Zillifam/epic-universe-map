@@ -29,4 +29,9 @@ with sync_playwright() as p:
         g.click("#c3"); ended = g.inner_text("#p h2") == "Where to next?"
         ok = live and got == want and ended and not errs; bad += not ok
         print("PASS" if ok else "FAIL", name, "->", got, errs or "")
+    # every route into Super Nintendo World goes in the front of the portal, not round its west side
+    r = g.evaluate("""()=>{const t=__t,o=[];for(const a of t.P.filter(p=>p.w!=='Super Nintendo World'))for(const z of t.P.filter(p=>p.w==='Super Nintendo World')){
+      const q=t.path(a.c,z.c),e=q[q.length-1],end=t.G&&Math.hypot(e[0]-z.x,e[1]-z.y)<20;if(!end||!q.some(p=>Math.hypot(p[0]-644,p[1]-905)<8))o.push(a.n+' > '+z.n)}return o}""")
+    bad += bool(r)
+    print("FAIL" if r else "PASS", "routes go in the Super Nintendo World portal", r[:3] or "")
 raise SystemExit(bad)

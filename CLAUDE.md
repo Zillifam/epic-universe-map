@@ -6,9 +6,11 @@ It is used on iPhones from the Home Screen, often outdoors with weak signal.
 
 ## Files
 - `index.html`: styles, map data, routing, UI
-- `sw.js`: offline cache, network first. Bump `epic-N` when cached files change
+- `sw.js`: offline cache, network first, saved copy after 2.5 s. Bump `epic-N` when cached files change
+- `outfit.woff2`, `outfit-OFL.txt`: the Outfit font and its license, self-hosted so it works offline
 - `manifest.json`, `icon.png`: Home Screen app
 - `tests/check.py`: Playwright check with simulated GPS. Run `python3 tests/check.py`
+- `tests/offline.py`: slow, stalled and no network. Run `python3 tests/offline.py`
 
 ## How it works
 - Map space is 1270 x 1260 units, 1 unit = 0.66 m. North is up.
